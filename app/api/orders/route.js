@@ -26,8 +26,9 @@ export async function POST(req) {
     name: str(b.customer?.name), phone: str(b.customer?.phone).replace(/\s/g, ""),
     address: str(b.customer?.address), city: str(b.customer?.city), pincode: str(b.customer?.pincode)
   };
-  const reference = str(b.paymentRef);
-  const problem = validateCustomer(customer) || validatePaymentRef(reference);
+  const viaWhatsApp = b.paymentMethod === "whatsapp";
+  const reference = viaWhatsApp ? "WHATSAPP_SCREENSHOT" : str(b.paymentRef);
+  const problem = validateCustomer(customer) || (viaWhatsApp ? "" : validatePaymentRef(reference));
   if (problem) return bad(problem);
 
   if (!Array.isArray(b.items) || !b.items.length || b.items.length > 20) return bad("Your cart is empty.");
@@ -47,7 +48,7 @@ export async function POST(req) {
       try {
         const doc = await Order.create({
           orderId: newOrderId(), customer, items, ...t,
-          payment: { method: "UPI", reference, note: str(b.payNote) }
+          payment: { method: viaWhatsApp ? "UPI + WhatsApp screenshot" : "UPI", reference, note: str(b.payNote) }
         });
         await notify(doc);
         return NextResponse.json({ ok: true, orderId: doc.orderId, total: doc.total }, { status: 201 });
